@@ -1,0 +1,39 @@
+
+name: Publish ZERO Project Files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify Extracted Project
+        run: |
+          if [ ! -f "ZERO-files/package.json" ]; then
+            echo "ERROR: Project files not found"
+            exit 1
+          fi
+
+      - name: Copy Project To Repository Root
+        run: |
+          cp -a ZERO-files/. .
+
+      - name: Commit Project Files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ZERO project files to root"
+            git push
+          else
+            echo "No changes to publish"
+          fi
