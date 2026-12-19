@@ -1,0 +1,6 @@
+{
+  "name": "ZERO – Personal Life Management System",
+  "description": "نظام ZERO الشامل لإدارة الحياة الشخصية، الجداول، المهام، الملاحظات، والمزامنة السحابية الآمنة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
