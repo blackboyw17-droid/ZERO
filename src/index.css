@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --zero-accent: #2563EB;
+  --zero-accent-2: #0EA5E9;
+  --zero-accent-3: #10B981;
+  --zero-accent-4: #6366F1;
+  --zero-accent-5: #F59E0B;
+  --zero-accent-hover: #1D4ED8;
+  --zero-accent-soft: rgba(37, 99, 235, 0.12);
+  --zero-gradient: linear-gradient(135deg, var(--zero-accent), var(--zero-accent-2));
+  --zero-font-scale: 1;
+  --zero-font-weight: 400;
+  --zero-font-family: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+html {
+  font-family: var(--zero-font-family);
+  font-size: calc(16px * var(--zero-font-scale));
+  font-weight: var(--zero-font-weight);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

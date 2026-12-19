@@ -1,0 +1,413 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection validation sentinel (single non-PII doc, get only)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isStringWithMax(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isStringArrayMax(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'language', 'themeMode',
+          'accentColor', 'fontScale', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'language', 'themeMode',
+          'accentColor', 'fontScale', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isNonEmptyString(data.email, 254)
+        && isNonEmptyString(data.displayName, 120)
+        && (!('photoURL' in data) || isStringWithMax(data.photoURL, 500))
+        && data.language in ['ar', 'en']
+        && data.themeMode in ['light', 'dark', 'system']
+        && isNonEmptyString(data.accentColor, 24)
+        && data.fontScale in ['sm', 'md', 'lg']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidZeroModule(data, userId, moduleId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'category', 'enabled', 'status',
+          'version', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'category', 'enabled', 'status',
+          'version', 'createdAt', 'updatedAt'
+        ])
+        && data.id == moduleId
+        && isValidId(data.id)
+        && data.id.size() <= 64
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isNonEmptyString(data.name, 80)
+        && data.category in ['productivity', 'wellness', 'finance', 'knowledge', 'system']
+        && data.enabled is bool
+        && data.status in ['active', 'paused', 'error', 'initializing']
+        && isNonEmptyString(data.version, 24)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLifeRecord(data, userId, recordId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'moduleId', 'type', 'title', 'content',
+          'status', 'priority', 'tags', 'dedupeKey', 'checksum',
+          'numericValue', 'encryptedPayload', 'isEncrypted', 'syncVersion',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'moduleId', 'type', 'title', 'content',
+          'status', 'priority', 'tags', 'dedupeKey', 'checksum',
+          'numericValue', 'encryptedPayload', 'isEncrypted', 'syncVersion',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == recordId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.moduleId)
+        && data.moduleId.size() <= 64
+        && data.type in [
+          'task', 'note', 'habit', 'goal', 'expense', 'income', 'health', 'fitness',
+          'education', 'reading', 'ideas', 'appointments', 'projects', 'skills',
+          'reminders', 'shopping', 'travel', 'achievements', 'follow_ups', 'gratitude'
+        ]
+        && isNonEmptyString(data.title, 200)
+        && isStringWithMax(data.content, 4000)
+        && data.status in ['pending', 'in_progress', 'completed', 'archived']
+        && data.priority in ['low', 'medium', 'high', 'critical']
+        && isStringArrayMax(data.tags, 10)
+        && isNonEmptyString(data.dedupeKey, 128)
+        && isNonEmptyString(data.checksum, 64)
+        && (data.numericValue is number)
+        && isStringWithMax(data.encryptedPayload, 8000)
+        && data.isEncrypted is bool
+        && (data.syncVersion is int && data.syncVersion >= 1)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleItem(data, userId, scheduleId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'category', 'date', 'startTime',
+          'endTime', 'recurrence', 'reminderMinutes', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'category', 'date', 'startTime',
+          'endTime', 'recurrence', 'reminderMinutes', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == scheduleId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isNonEmptyString(data.title, 200)
+        && data.category in ['work', 'personal', 'health', 'learning', 'finance']
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^\\d{2}:\\d{2}$')
+        && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^\\d{2}:\\d{2}$')
+        && data.recurrence in ['none', 'daily', 'weekly', 'monthly']
+        && (data.reminderMinutes is int && data.reminderMinutes >= 0 && data.reminderMinutes <= 10080)
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && isStringWithMax(data.notes, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationItem(data, userId, notificationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'sourceModule', 'title', 'body', 'severity',
+          'channel', 'eventKey', 'read', 'scheduledFor', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sourceModule', 'title', 'body', 'severity',
+          'channel', 'eventKey', 'read', 'scheduledFor', 'createdAt', 'updatedAt'
+        ])
+        && data.id == notificationId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isNonEmptyString(data.sourceModule, 64)
+        && isNonEmptyString(data.title, 160)
+        && isStringWithMax(data.body, 500)
+        && data.severity in ['info', 'reminder', 'important', 'urgent']
+        && data.channel in ['local', 'cloud']
+        && isNonEmptyString(data.eventKey, 128)
+        && data.read is bool
+        && isStringWithMax(data.scheduledFor, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImportedFile(data, userId, fileId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'fileName', 'mimeType', 'sizeBytes',
+          'previewText', 'checksum', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fileName', 'mimeType', 'sizeBytes',
+          'previewText', 'checksum', 'createdAt'
+        ])
+        && data.id == fileId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isNonEmptyString(data.fileName, 255)
+        && isNonEmptyString(data.mimeType, 120)
+        && (data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 52428800)
+        && isStringWithMax(data.previewText, 4000)
+        && isNonEmptyString(data.checksum, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBackupRecord(data, userId, backupId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'includedModules', 'recordCount',
+          'sizeBytes', 'checksum', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'includedModules', 'recordCount',
+          'sizeBytes', 'checksum', 'status', 'createdAt'
+        ])
+        && data.id == backupId
+        && isValidId(data.id)
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isNonEmptyString(data.label, 120)
+        && isStringArrayMax(data.includedModules, 15)
+        && (data.recordCount is int && data.recordCount >= 0)
+        && (data.sizeBytes is int && data.sizeBytes >= 0)
+        && isNonEmptyString(data.checksum, 64)
+        && data.status in ['verified', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSystemConfig(data, userId, configId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'environment', 'autoSync', 'wifiOnlySync',
+          'quietHoursStart', 'quietHoursEnd', 'autoBackupInterval',
+          'logRetentionDays', 'saveSearchHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'environment', 'autoSync', 'wifiOnlySync',
+          'quietHoursStart', 'quietHoursEnd', 'autoBackupInterval',
+          'logRetentionDays', 'saveSearchHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.id == configId
+        && isValidId(data.id)
+        && data.id.size() <= 64
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.environment in ['development', 'staging', 'production']
+        && data.autoSync is bool
+        && data.wifiOnlySync is bool
+        && isStringWithMax(data.quietHoursStart, 5)
+        && isStringWithMax(data.quietHoursEnd, 5)
+        && data.autoBackupInterval in ['off', 'daily', 'weekly']
+        && (data.logRetentionDays is int && data.logRetentionDays >= 1 && data.logRetentionDays <= 365)
+        && data.saveSearchHistory is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- User Scoped Subcollections (Strict Owner Isolation + PII Protection) ---
+
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isOwner(userId) && isValidId(userId) && profileId == 'main';
+      allow create: if isOwner(userId) && isValidId(userId) && profileId == 'main'
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && profileId == 'main'
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'language', 'themeMode', 'accentColor', 'fontScale', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/modules/{moduleId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(moduleId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(moduleId)
+        && isValidZeroModule(incoming(), userId, moduleId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(moduleId)
+        && isValidZeroModule(incoming(), userId, moduleId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'status', 'name', 'version', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(moduleId);
+    }
+
+    match /users/{userId}/records/{recordId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(recordId)
+        && isValidLifeRecord(incoming(), userId, recordId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(recordId)
+        && isValidLifeRecord(incoming(), userId, recordId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit content, metadata, or status
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'moduleId', 'type', 'title', 'content', 'status', 'priority', 'tags', 'dedupeKey', 'checksum',
+            'numericValue', 'encryptedPayload', 'isEncrypted', 'syncVersion', 'updatedAt'
+          ]) ||
+          // Action: Transition workflow status
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'syncVersion', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+    }
+
+    match /users/{userId}/schedules/{scheduleId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(scheduleId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(scheduleId)
+        && isValidScheduleItem(incoming(), userId, scheduleId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(scheduleId)
+        && isValidScheduleItem(incoming(), userId, scheduleId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'cancelled'
+        && (
+          // Action: Reschedule or edit details while active
+          (existing().status == 'scheduled' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'date', 'startTime', 'endTime', 'recurrence', 'reminderMinutes', 'notes', 'updatedAt'
+          ])) ||
+          // Action: Complete or cancel schedule item
+          (existing().status == 'scheduled' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(scheduleId);
+    }
+
+    match /users/{userId}/notifications/{notificationId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(notificationId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(notificationId)
+        && isValidNotificationItem(incoming(), userId, notificationId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(notificationId)
+        && isValidNotificationItem(incoming(), userId, notificationId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(notificationId);
+    }
+
+    match /users/{userId}/files/{fileId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(fileId)
+        && isValidImportedFile(incoming(), userId, fileId)
+        && incoming().createdAt == request.time;
+      allow update: if false; // Read-only imported file snapshot
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(fileId);
+    }
+
+    match /users/{userId}/backups/{backupId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(backupId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(backupId)
+        && isValidBackupRecord(incoming(), userId, backupId)
+        && incoming().createdAt == request.time;
+      allow update: if false; // Immutable backup record
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(backupId);
+    }
+
+    match /users/{userId}/config/{configId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(configId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(configId)
+        && isValidSystemConfig(incoming(), userId, configId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(configId)
+        && isValidSystemConfig(incoming(), userId, configId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'environment', 'autoSync', 'wifiOnlySync', 'quietHoursStart',
+          'quietHoursEnd', 'autoBackupInterval', 'logRetentionDays',
+          'saveSearchHistory', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

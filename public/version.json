@@ -1,0 +1,26 @@
+{
+  "version": "1.2.0",
+  "buildNumber": 120,
+  "minAndroidSdk": 26,
+  "minAndroidVersion": "8.0 (Oreo)",
+  "releaseDate": "2026-12-16",
+  "checksumSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "trustedPublisher": "ZERO Core Systems",
+  "changelog": {
+    "ar": [
+      "تفعيل محرك المزامنة التفاضلية السحابية عبر Firestore",
+      "إضافة خزنة التشفير AES-GCM للبيانات الحساسة",
+      "دعم كامل لتثبيت التطبيق كتطبيق Android PWA مستقل"
+    ],
+    "en": [
+      "Enabled delta cloud synchronization via Firestore",
+      "Added AES-GCM encrypted vault for sensitive records",
+      "Full standalone Android PWA installability support"
+    ]
+  },
+  "history": [
+    { "version": "1.2.0", "date": "2026-12-16", "notes": "Core 21-system architecture & cloud sync" },
+    { "version": "1.1.0", "date": "2026-11-28", "notes": "Schedule conflict engine & Arabic RTL refinement" },
+    { "version": "1.0.0", "date": "2026-11-01", "notes": "Initial ZERO Personal Life Management release" }
+  ]
+}
