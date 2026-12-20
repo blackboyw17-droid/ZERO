@@ -1,6 +1,6 @@
 name: Build ZERO Android APK
 
-on:
+'on':
   workflow_dispatch:
 
 permissions:
@@ -9,7 +9,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout ZERO
         uses: actions/checkout@v4
